@@ -114,7 +114,7 @@ Content-Type: application/json
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `text` | string | **required** | Text to summarize (50–50,000 characters) |
+| `text` | string | **required** | Text to summarize (minimum 50 characters, maximum 7,500 words) |
 | `length` | string | `medium` | `short` · `medium` · `long` · `extensive` |
 | `style` | string | `professional` | `professional` · `casual` · `academic` · `technical` · `simple` |
 | `format` | string | `paragraph` | `paragraph` · `bullets` · `mixed` |
@@ -137,7 +137,7 @@ Content-Type: application/json
 
 | Status | Meaning |
 |--------|---------|
-| `400` | Missing `text`, text too short, or malformed JSON |
+| `400` | Missing `text`, text under 50 characters or over 7,500 words, or malformed JSON |
 | `401` | Invalid or missing API key |
 | `429` | Monthly quota exceeded — upgrade or wait for reset |
 | `500` | Server error — retry with exponential backoff |
@@ -192,10 +192,15 @@ class SummarizeAPI:
         self.session = requests.Session()
         self.session.headers.update({"Authorization": f"Bearer {api_key}"})
 
+    # Python-style argument names -> the camelCase keys the API expects
+    _KEY_MAP = {"output_lang": "outputLang", "include_keywords": "includeKeywords"}
+
     def summarize(self, text: str, **kwargs) -> dict:
+        options = {self._KEY_MAP.get(k, k): v for k, v in kwargs.items()}
         response = self.session.post(
             f"{self.BASE_URL}/summarize",
-            json={"text": text, **kwargs}
+            json={"text": text, **options},
+            timeout=60
         )
         response.raise_for_status()
         return response.json()
@@ -350,7 +355,7 @@ No caps. No overages. No surprises. **$14/month, unlimited.**
 - REST API with JSON request/response
 - Real-time SSE streaming
 - 119+ languages (auto-detected)
-- 5 writing styles, 4 output formats, 4 length options
+- 5 writing styles, 3 output formats, 4 length options
 - Keyword extraction
 - Free tier: 100 requests/month, no credit card required
 - Professional plan: $5/month, 5,000 requests
